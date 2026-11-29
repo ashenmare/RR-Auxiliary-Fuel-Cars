@@ -230,6 +230,26 @@ namespace AuxFuelCars
             return Logic.WorksAir(remoteOn, rearOn, helper.IsMuEnabled, helper.IsCutOut, deferred, remote, leadCutIn, leadIn, whole, aeOk);
         }
 
+        // 2.3.3, the debug log only: the first of Works' tests that car i fails now, as a word ("works" when it
+        // passes them all). The same tests on the same members; nothing here decides anything. Called behind DebugLog.On, when a
+        // helper that worked the air stops (Proof.ProveAirStop), never per tick.
+        internal static string WhyNot(SetAirGraph g, ref AirGraph graph, IReadOnlyList<Car> cars, Dictionary<Car, int> map, int i, bool remoteOn, HelperAir air)
+        {
+            if (!IsLocomotive(g, i) || !(cars[i].air is LocomotiveAirSystem helper)) return "not-an-engine";
+            if (!helper.IsMuEnabled) return "mu-off";
+            if (!helper.IsCutOut) return "cut-in";
+            if (!remoteOn) return "remote-mu-off";
+            if (!Logic.AirOn(air)) return "setting-off";
+            if (!TryDeferred(helper, out LocomotiveAirSystem lead) || lead == null) return "no-lead";
+            Car leadCar = lead.car;
+            if (ReferenceEquals(leadCar, null) || !RemoteMuPatch.IsRemote(cars[i].id, leadCar.id)) return "not-remote";
+            if (lead.IsCutOut) return "lead-cut-out";
+            if (!map.TryGetValue(leadCar, out int li)) return "lead-not-in-train";
+            if (air == HelperAir.ByHand && AeDrives(leadCar)) return "auto-engineer";
+            if (!PipeWhole(g, ref graph, cars.Count, i, li)) return "pipe-not-whole";
+            return "works";
+        }
+
         // 2.1.0: the game's propagation delay for a train of this many cars (AutoEngineer.TrainBrake, internal, bound at
         // load), the brake predictor's look-ahead.
         internal static Func<int, float> PropagationDelay;
@@ -416,6 +436,7 @@ namespace AuxFuelCars
         internal static void LetGo(SetAirGraph g, ref AirGraph graph, IReadOnlyList<Car> cars)
         {
             _down = true;
+            if (DebugLog.On) Proof.ProveAirDown();
             try { if (g != null && cars != null && graph.IsCreated) RearAirMembers.CloseCutOut(g, ref graph, cars); }
             catch (Exception) { }
             foreach (SetAirGraph other in _written)
@@ -481,12 +502,18 @@ namespace AuxFuelCars
                     // the AE only with Always (2.1.2: By hand only stood the helper aside in Works).
                     if (!latched && RearAirMembers.AeDrives(lead.car)) ____graph.SetConnectionValve(cs + 2, 0f);
                     RearAirMembers.SetBrakeLineTarget(__instance, i, target);
+                    if (DebugLog.On) Proof.ProveAir(car, lead.car, target, ref ____graph, rs, cs, latched);
                 }
             }
             catch (Exception e)
             {
                 LetGo(__instance, ref ____graph, ____cars);
                 Util.WarnOnceWhole("rear-air", "helper engines stopped working the air until the next load (logged once): ", e);
+            }
+            finally
+            {
+                // 2.3.3, the debug log only: this train's helper worked on its last air step and none does on this one.
+                if (DebugLog.On && mine && !Wrote(__instance)) Proof.ProveAirStop(__instance, ref ____graph, ____cars, ____carIndexMap);
             }
         }
 

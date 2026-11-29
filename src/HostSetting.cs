@@ -128,9 +128,17 @@ namespace AuxFuelCars
         internal static void Attach(KeyValueStorage kv)
         {
             _world = kv;
-            _observer = kv.Observe(RemoteMuKey, v => _worldRemoteMu = v.IsNull ? -1 : (v.BoolValue ? 1 : 0), true);
-            _helperObserver = kv.Observe(HelperAirKey, v => _worldHelperAir = HelperAirOf(v), true);
-            _lashObserver = kv.Observe(LashUpKey, v => _worldLashUp = v.IsNull ? -1 : (v.BoolValue ? 1 : 0), true);
+            _observer = kv.Observe(RemoteMuKey, v => { int was = _worldRemoteMu; _worldRemoteMu = v.IsNull ? -1 : (v.BoolValue ? 1 : 0); if (DebugLog.On) Heard(RemoteMuKey, was, _worldRemoteMu); }, true);
+            _helperObserver = kv.Observe(HelperAirKey, v => { int was = _worldHelperAir; _worldHelperAir = HelperAirOf(v); if (DebugLog.On) Heard(HelperAirKey, was, _worldHelperAir); }, true);
+            _lashObserver = kv.Observe(LashUpKey, v => { int was = _worldLashUp; _worldLashUp = v.IsNull ? -1 : (v.BoolValue ? 1 : 0); if (DebugLog.On) Heard(LashUpKey, was, _worldLashUp); }, true);
+        }
+
+        // 2.3.3: the world's value of a setting as this computer just read it, for the debug log: at each world
+        // load (what the save or the host holds), and whenever the host writes another. -1 is none (this computer's own
+        // setting applies), 0 and 1 off and on, helperAir 0 Off, 1 By hand only, 2 Always. Never throws into the game's observer.
+        private static void Heard(string key, int was, int now)
+        {
+            try { DebugLog.Event(Main.Id, "world-setting", "key", key, "was", was, "now", now, "client", IsClient); } catch (Exception) { }
         }
 
         internal static void Detach()

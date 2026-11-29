@@ -22,6 +22,7 @@ namespace AuxFuelCars
         internal static Func<long> Now = Stopwatch.GetTimestamp;
 
         private static long _stamp;          // when the cache was filled; 0: never (or reset)
+        private static bool _said;           // the debug log has this world's fuel-speeds line
         private static bool _following;
         private static float _coal = 1f, _water = 1f, _diesel = 1f;
 
@@ -32,6 +33,7 @@ namespace AuxFuelCars
         internal static void Reset()
         {
             _stamp = 0;
+            _said = false;
             _following = false;
             _coal = _water = _diesel = 1f;
             Util.Unwarn("ff-active");
@@ -76,7 +78,23 @@ namespace AuxFuelCars
         }
 
         // Fill the cache from one answer (internal for the gate).
+        // 2.3.3: the debug log gets what is followed, once in each world and whenever it changes (the read is
+        // made every CacheSeconds while a top-up runs, so never more often than that).
         internal static void Apply(object answer)
+        {
+            bool was = _following;
+            float coal = _coal, water = _water, diesel = _diesel;
+            Fill(answer);
+            if (DebugLog.On && (!_said || was != _following || coal != _coal || water != _water || diesel != _diesel)) Said();
+        }
+
+        private static void Said()
+        {
+            _said = true;
+            try { DebugLog.Event(Main.Id, "fuel-speeds", "following", _following, "coal", _coal, "water", _water, "diesel", _diesel); } catch (Exception) { }
+        }
+
+        private static void Fill(object answer)
         {
             _following = false;
             _coal = _water = _diesel = 1f;

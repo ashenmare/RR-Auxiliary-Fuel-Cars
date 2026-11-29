@@ -1,6 +1,6 @@
-# Aux Fuel Cars and Remote MU feed (AuxFuelCars.Api), Aux Fuel Cars and Remote MU 2.3.0
+# Aux Fuel Cars and Remote MU feed (AuxFuelCars.Api), Aux Fuel Cars and Remote MU 2.3.3
 
-Aux Fuel Cars and Remote MU publishes a small read-only feed: `AuxFuelCars.Api` in `AuxFuelCars.dll`. From 2.0.9 it is also listed with Mod Feeds (the shared `ModFeeds.cs`, Revision 3) as `aux-fuel-cars`, with a description of every top-level key, so a mod that carries `ModFeeds.cs` finds it with `ModFeeds.List()` and reads it with `ModFeeds.Read("aux-fuel-cars")`. A mod without it can read it by reflection, with no reference and no load order, to show the aux cars (what they hold, which engine they feed) and the Remote MU helpers (which lead each follows, and whether it works the air). This file gives the ashenmare feed convention first, then this feed's schema.
+Aux Fuel Cars and Remote MU publishes a small read-only feed: `AuxFuelCars.Api` in `AuxFuelCars.dll`. From 2.0.9 it is also listed with Mod Feeds (the shared `ModFeeds.cs`, Revision 5) as `aux-fuel-cars`, with a description of every top-level key, so a mod that carries `ModFeeds.cs` finds it with `ModFeeds.List()` and reads it with `ModFeeds.Read("aux-fuel-cars")`. A mod without it can read it by reflection, with no reference and no load order, to show the aux cars (what they hold, which engine they feed) and the Remote MU helpers (which lead each follows, and whether it works the air). This file gives the ashenmare feed convention first, then this feed's schema.
 
 ## Ashenmare feed convention, v1
 
@@ -107,6 +107,8 @@ Each `openEngineTanks` entry (2.3.0):
 | `load` | string | The load id the tank takes (for example `"rr/water"`). |
 | `levelKey` | string | The key on the engine's own data that holds the tank's level, in the load's units (gallons for water and diesel, pounds for coal). The host raises it. |
 | `capacityKey` | string | The key on the engine's own data that holds the tank's capacity; 0 or absent means the engine has no tank. |
+
+The host reads the level key, adds what it drew and writes the sum, so a mod that also keeps the level in memory should take the key's value whenever it changes. What it had not written yet is lost then (Realistic Steam and Fuel Use writes every 10 gallons, so under 10 gallons). A level key that is absent means a full tank, so nothing is drawn until the owning mod has written it once.
 
 Each `openTakers` entry (2.3.0):
 

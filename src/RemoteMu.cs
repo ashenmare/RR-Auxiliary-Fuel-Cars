@@ -25,6 +25,8 @@ namespace AuxFuelCars
     internal static class RemoteMuPatch
     {
         private static readonly string MuKey = PropertyChange.KeyForControl(PropertyChange.Control.Mu);
+        private static readonly string ThrottleKey = PropertyChange.KeyForControl(PropertyChange.Control.Throttle);
+        private static readonly string ReverserKey = PropertyChange.KeyForControl(PropertyChange.Control.Reverser);
 
         private static MethodBase TargetMethod() => AccessTools.Method(typeof(BaseLocomotive), "FindMuSourceLocomotive", Type.EmptyTypes);
 
@@ -64,15 +66,80 @@ namespace AuxFuelCars
             internal bool LeadTowardF;   // the lead was found walking from the helper's F end (else its R end)
         }
 
-        internal static void Clear() { lock (Gate) { Remote.Clear(); Lost.Clear(); } }
+        // 2.3.3: the debug log's lines, each at the moment a link changes, never per tick: mu-follow when the
+        // remote walk first answers for a helper (or answers with another lead or from the other side), mu-released when a
+        // helper it answered for is the game's again (vanilla found a lead, MU unticked, air cut in), mu-lost when it finds no
+        // lead any more or Remote MU was switched off, and mu-lost-lead when the host then idles it. mu-helper is the proof the
+        // game's copy runs: the helper's throttle and reverser beside its lead's, a second after the link and once a game
+        // minute. The tests for a change are made only with the log on (one array read otherwise), so the air system's
+        // question on every physics tick costs what it did.
+        private static readonly Dictionary<string, int> Seconds = new Dictionary<string, int>();   // per helper, the host's once-a-second updates since its link (debug log only)
 
-        private static void Forget(string id) { if (id == null) return; lock (Gate) { Remote.Remove(id); Lost.Remove(id); } }
+        internal static void Clear() { lock (Gate) { Remote.Clear(); Lost.Clear(); Seconds.Clear(); } }
+
+        // (One method of this name, with one argument: tools/airsim and the frozen dlls it also runs find it by name.)
+        private static void Forget(string id) => Released(id, null);
+
+        private static void Released(string id, string why)
+        {
+            if (id == null) return;
+            bool was;
+            lock (Gate) { was = Remote.Remove(id); Lost.Remove(id); }
+            if (DebugLog.On && was) DebugLog.Event(Main.Id, "mu-released", "helper", id, "why", why ?? "forgotten");
+        }
+
         private static void Followed(string id, string leadId, bool towardF)
         {
             if (id == null) return;
-            lock (Gate) { Remote[id] = new Link { LeadId = leadId, LeadTowardF = towardF }; Lost.Remove(id); _followSerial++; }
+            bool changed = false;
+            string was = null;
+            lock (Gate)
+            {
+                if (DebugLog.On)
+                {
+                    changed = !Remote.TryGetValue(id, out Link old) || old.LeadId != leadId || old.LeadTowardF != towardF;
+                    if (changed) { was = old.LeadId; Seconds.Remove(id); }
+                }
+                Remote[id] = new Link { LeadId = leadId, LeadTowardF = towardF };
+                Lost.Remove(id);
+                _followSerial++;
+            }
+            if (DebugLog.On && changed) DebugLog.Event(Main.Id, "mu-follow", "helper", id, "lead", leadId, "side", towardF ? "F" : "R", "leadWas", was ?? "none", "vanilla", "none");
         }
-        private static void LoseIfRemote(string id) { if (id == null) return; lock (Gate) { if (Remote.Remove(id)) Lost.Add(id); } }
+
+        private static void LoseIfRemote(string id, string why)
+        {
+            if (id == null) return;
+            bool was;
+            lock (Gate) { was = Remote.Remove(id); if (was) Lost.Add(id); }
+            if (DebugLog.On && was) DebugLog.Event(Main.Id, "mu-lost", "helper", id, "why", why ?? "no-lead");
+        }
+
+        // The host's once-a-second look at one engine (the steam and diesel postfixes, after the game's own MU copy,
+        // BaseLocomotive.PeriodicUpdateForMu): for a remote helper, its second update after the link and then every 60th.
+        private static void ProveHelper(BaseLocomotive loco, string id)
+        {
+            Link link;
+            int n;
+            lock (Gate)
+            {
+                if (!Remote.TryGetValue(id, out link)) { if (Seconds.Count != 0) Seconds.Remove(id); return; }
+                Seconds.TryGetValue(id, out n);
+                Seconds[id] = ++n;
+            }
+            if (n != 2 && n % 60 != 0) return;
+            float leadThrottle = -1f, leadReverser = 0f;
+            bool leadSeen = false;
+            TrainController tc = TrainController.Shared;
+            if (!ReferenceEquals(tc, null) && link.LeadId != null && tc.TryGetCarForId(link.LeadId, out Car lead) && !ReferenceEquals(lead, null))
+            {
+                leadThrottle = lead.KeyValueObject[ThrottleKey].FloatValue;
+                leadReverser = lead.KeyValueObject[ReverserKey].FloatValue;
+                leadSeen = true;
+            }
+            DebugLog.Event(Main.Id, "mu-helper", "helper", id, "lead", link.LeadId, "throttle", loco.KeyValueObject[ThrottleKey].FloatValue, "leadThrottle", leadThrottle,
+                "reverser", loco.KeyValueObject[ReverserKey].FloatValue, "leadReverser", leadReverser, "leadSeen", leadSeen, "seconds", n);
+        }
 
         // Moves every time the remote walk answers for a helper. The game asks for every helper of a train inside that
         // train's UpdateTopology, before RearAirPatch's postfix, so a postfix that sees it unchanged since the last one
@@ -98,15 +165,18 @@ namespace AuxFuelCars
         {
             string id = loco?.id;
             if (id == null) return;
+            if (DebugLog.On) ProveHelper(loco, id);
             lock (Gate) { if (!Lost.Remove(id)) return; }
             // Only an engine that is still a helper (MU on, air cut out); one the player has taken
             // back since the loss was marked is left alone.
             if (!loco.KeyValueObject[MuKey].BoolValue) return;
             var air = loco.locomotiveControl != null ? loco.locomotiveControl.air : null;
             if (air == null || !air.IsCutOut) return;
+            float was = DebugLog.On ? loco.KeyValueObject[ThrottleKey].FloatValue : 0f;
             // The same call vanilla's MU copy uses to set it (Car.SendPropertyChange, public).
             loco.SendPropertyChange(PropertyChange.Control.Throttle, 0f);
-            if (DebugLog.On) Util.Detail("mu-lost-lead", "remote MU: " + loco.id + " lost its lead, throttle to idle (its air is cut out, so it has no brakes of its own)");
+            // The helper lost its lead: its throttle is put to idle (its air is cut out, so it has no brakes of its own).
+            if (DebugLog.On) DebugLog.Event(Main.Id, "mu-lost-lead", "helper", loco.id, "throttleWas", was, "throttle", loco.KeyValueObject[ThrottleKey].FloatValue);
         }
 
         private static void Postfix(BaseLocomotive __instance, ref BaseLocomotive __result)
@@ -115,19 +185,19 @@ namespace AuxFuelCars
             {
                 BaseLocomotive self = __instance;
                 string id = self?.id;
-                if (!ReferenceEquals(__result, null)) { Forget(id); return; }   // vanilla found a source: vanilla's rules
+                if (!ReferenceEquals(__result, null)) { Released(id, "vanilla-lead"); return; }   // vanilla found a source: vanilla's rules
                 if (self == null) return;
                 // Only for a helper: its MU box on and its air cut out. Every vanilla consumer already asks only for an
                 // MU'd engine (BaseLocomotive.PeriodicUpdateForMu, LocomotiveAirSystem._ShouldDeferToLocomotiveAir,
                 // AutoEngineer's MU count); this also keeps a lone lead or a hand-run engine from walking the train.
                 // MU is read from the car's own key, as BaseLocomotive.IsMuEnabled (internal) reads it.
-                if (!self.KeyValueObject[MuKey].BoolValue) { Forget(id); return; }
+                if (!self.KeyValueObject[MuKey].BoolValue) { Released(id, "mu-off"); return; }
                 var air = self.locomotiveControl != null ? self.locomotiveControl.air : null;
-                if (air == null || !air.IsCutOut) { Forget(id); return; }
-                if (!HostSetting.RemoteMu) { LoseIfRemote(id); return; }   // switched off: a remote helper is let go
+                if (air == null || !air.IsCutOut) { Released(id, "cut-in"); return; }
+                if (!HostSetting.RemoteMu) { LoseIfRemote(id, "setting-off"); return; }   // switched off: a remote helper is let go
                 BaseLocomotive f = Walk(self, Car.End.F);                     // F side, then R, as vanilla orders them
                 __result = f ?? Walk(self, Car.End.R);
-                if (!ReferenceEquals(__result, null)) Followed(id, __result.id, !ReferenceEquals(f, null)); else LoseIfRemote(id);
+                if (!ReferenceEquals(__result, null)) Followed(id, __result.id, !ReferenceEquals(f, null)); else LoseIfRemote(id, "no-lead");
             }
             catch (Exception e)
             {

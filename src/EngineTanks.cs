@@ -161,11 +161,16 @@ namespace AuxFuelCars
                 if (sources == null || sources.Count == 0) continue;
                 foreach (Car c in sources) FeedLog.Chain(c.id, loco.id);
                 float got = TopUp.DrawFrom(sources, e.Load, deficit, dt);
-                if (!(got > 0f)) continue;
+                if (!(got > 0f))
+                {
+                    if (DebugLog.On) Proof.ProveTankNone(loco, e.LevelKey, sources, e.Load, deficit, lashUp);
+                    continue;
+                }
                 float now = Math.Min(cap, level + got);
                 if (!(now > level)) continue;
                 kv[e.LevelKey] = Value.Float(now);
                 FeedLog.TankDrew(loco.id, e.Load, now - level);
+                if (DebugLog.On) Proof.ProveTank(loco, e.LevelKey, sources, e.Load, level, now, cap, now - level, lashUp);
             }
         }
 

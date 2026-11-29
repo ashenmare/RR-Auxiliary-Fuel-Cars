@@ -108,7 +108,7 @@ namespace AuxFuelCars
         internal const string LogTag = "Auxiliary Fuel Cars";
         internal const string Id = "aux-fuel-cars";   // the shared debug log's name for this mod
         private static string _settingsPath;
-        internal const string Version = "2.3.0";
+        internal const string Version = "2.3.3";
         private const string HarmonyId = "ashenmare.aux-fuel-cars";
         internal static IModLogger Log;
         // The helper air part went in at load (the feed reports it). A bool, so the feed can read it from anywhere.
@@ -352,6 +352,7 @@ namespace AuxFuelCars
             }
             catch (Exception) { }
             Settings = s;
+            try { if (DebugLog.On) LogSettings("settings-saved"); } catch (Exception) { }
             try { PublishSetting(); }
             catch (Exception e) { Util.Warn("couldn't send the Remote MU setting to the other players: ", e); }
             bool everyone = false;
@@ -373,6 +374,7 @@ namespace AuxFuelCars
             {
                 Settings.debugLog = on;
                 MirrorDebug(on);
+                try { ClearProof(); } catch (Exception) { }   // a line in progress is dropped: what goes on is said anew from here
                 if (DebugLog.On && on) { LogSettings("debug-on"); try { WriteWorld("debug-on"); } catch (Exception) { } }
             });
             if (DebugLog.On) LogSettings("load");
@@ -386,18 +388,23 @@ namespace AuxFuelCars
         // that can't be read is left alone.
         private static void MirrorDebug(bool on)
         {
+            string tmp = null;
             try
             {
                 if (_settingsPath == null || !File.Exists(_settingsPath)) return;
                 JObject o = JObject.Parse(File.ReadAllText(_settingsPath));
                 if (o.TryGetValue(Settings.KeyDebug, StringComparison.OrdinalIgnoreCase, out JToken t) && t.Type == JTokenType.Boolean && (bool)t == on) return;
                 o[Settings.KeyDebug] = on;
-                string tmp = _settingsPath + ".tmp";
+                tmp = _settingsPath + ".tmp";
                 File.WriteAllText(tmp, o.ToString(Formatting.Indented));
-                File.Delete(_settingsPath);
-                File.Move(tmp, _settingsPath);
+                if (File.Exists(_settingsPath)) File.Replace(tmp, _settingsPath, null); else File.Move(tmp, _settingsPath);
             }
-            catch (Exception e) { Util.Warn("couldn't update the debug log row in settings.json: ", e); }
+            catch (Exception e)
+            {
+                // A write or a replace that failed leaves no settings.json.tmp beside the file.
+                try { if (tmp != null && File.Exists(tmp)) File.Delete(tmp); } catch (Exception) { }
+                Util.Warn("couldn't update the debug log row in settings.json: ", e);
+            }
         }
 
         // One patch class, on its own: a missing hook (or a class that won't load) stands only that part down.
@@ -455,7 +462,9 @@ namespace AuxFuelCars
         [MethodImpl(MethodImplOptions.NoInlining)] private static void UnregisterSetting() => HostSetting.Unregister();
         [MethodImpl(MethodImplOptions.NoInlining)] private static void ClearRemoteMu() => RemoteMuPatch.Clear();
         // Every per-world latch and record (statics survive a mod-set change): the rear air stand-down, the feed's log.
-        [MethodImpl(MethodImplOptions.NoInlining)] private static void ResetPerWorld() { FasterFueling.Reset(); SteamTopUpPatch.ClearOil(); RearAirPatch.Reset(); FeedLog.Clear(); Api.Reset(); OpenCars.Clear(); OpenTakers.Clear(); OpenEngineTanks.Clear(); }
+        [MethodImpl(MethodImplOptions.NoInlining)] private static void ResetPerWorld() { FasterFueling.Reset(); SteamTopUpPatch.ClearOil(); RearAirPatch.Reset(); FeedLog.Clear(); Api.Reset(); OpenCars.Clear(); OpenTakers.Clear(); OpenEngineTanks.Clear(); Proof.Reset(); }
+        // 2.3.3: the debug log's lines in progress (Proof is typed by the game, so it is reached only from here and from ResetPerWorld).
+        [MethodImpl(MethodImplOptions.NoInlining)] private static void ClearProof() => Proof.Reset();
         [MethodImpl(MethodImplOptions.NoInlining)] private static void WriteWorld(string reason) => WorldDetail.EmitRows(reason);
         [MethodImpl(MethodImplOptions.NoInlining)] private static void LoadOpenCars() => OpenCarsLoader.Load();
         [MethodImpl(MethodImplOptions.NoInlining)] private static void ClearOpenCars() { OpenCars.Clear(); OpenTakers.Clear(); OpenEngineTanks.Clear(); }
@@ -517,7 +526,10 @@ namespace AuxFuelCars
             catch (Exception) { observed = false; }
             builder.AddFieldToggle("Feed", () => Feed.IsOn(car), v =>
             {
+                bool was = Feed.IsOn(car);
                 Feed.Set(car, v);
+                // 2.3.3: the click, and what the car's key says after it (a refused write on a client leaves it as it was).
+                if (DebugLog.On) DebugLog.Event(Main.Id, "feed-box", "car", car.id, "was", was, "asked", v, "on", Feed.IsOn(car));
                 if (!observed) builder.Rebuild();
             }, Feed.CanWrite(car))
                 .Tooltip("Feed", "Off: the car is never drawn from.");
@@ -547,6 +559,27 @@ namespace AuxFuelCars
         internal static void Unregister() => CarType.FreightCarTypePrefixes.Remove(Ids.DieselCarType);
     }
 
+    // The rows of the Preferences > Mods section, in a class of their own that holds nothing else, so tools/gamecheck makes
+    // a section from these very rows and saves through it without the game's window.
+    // 2.3.3 (settings template Revision 11): the debug row is a Mirror of the shared switch, so it always shows whether
+    // the log is on now, whatever settings.json says or lacks, and a Save writes the row only when the player changed it
+    // here. Before, with no settings.json (or one without the key) the row read Off while another mod had the log on, and
+    // saving any other setting here then wrote debugLog false and switched the log off for every mod.
+    internal static class SettingsRows
+    {
+        internal static SettingField[] All() => new[]
+        {
+            SettingField.Bool("remoteMu", "Remote MU", true, true,
+                "Off: the game's own MU only."),
+            SettingField.Choice(HelperAirSetting.Key, "Helper engines work the air", HelperAirSetting.Options, (int)HelperAirSetting.Default, true,
+                "By hand only: not while the Auto Engineer drives."),
+            SettingField.Bool("lashUp", "Lash-up feed", true, true,
+                "Diesel units coupled together all draw from the aux cars."),
+            SettingField.Bool(Settings.KeyDebug, "Debug log (for bug reports)", false, true,
+                "Writes a file in Documents/Railroader/Logs to send with a bug report.").Mirror(() => DebugLog.On ? 1 : 0),
+        };
+    }
+
     // Everything typed by SettingsSection.cs (and so by the game's UI) lives here, off Main, in a field typed object, and
     // is only touched from these NoInlining methods, which Main reaches through its own NoInlining helpers inside a try
     // (SettingsSection.cs Revision 7).
@@ -558,18 +591,7 @@ namespace AuxFuelCars
         internal static void Start(Harmony harmony, string settingsPath)
         {
             Stop();
-            var fields = new[]
-            {
-                SettingField.Bool("remoteMu", "Remote MU", true, true,
-                    "Off: the game's own MU only."),
-                SettingField.Choice(HelperAirSetting.Key, "Helper engines work the air", HelperAirSetting.Options, (int)HelperAirSetting.Default, true,
-                    "By hand only: not while the Auto Engineer drives."),
-                SettingField.Bool("lashUp", "Lash-up feed", true, true,
-                    "Diesel units coupled together all draw from the aux cars."),
-                SettingField.Bool(Settings.KeyDebug, "Debug log (for bug reports)", false, true,
-                    "Writes Documents/Railroader/Logs; send the file with a bug report."),
-            };
-            _section = new SettingsSection(Main.Name, settingsPath, fields, Main.Applied,
+            _section = new SettingsSection(Main.Name, settingsPath, SettingsRows.All(), Main.Applied,
                 m => Util.Warn(m),
                 "In multiplayer the host's setting rules.");
             PreferencesModsTab.Add(harmony, Draw, m => Util.Warn(m));

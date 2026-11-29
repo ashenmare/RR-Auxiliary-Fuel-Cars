@@ -60,7 +60,7 @@ namespace AuxFuelCars
             // 2.0.8, the feed: which engine each aux car in the chain serves (FeedLog, read only by Api.Read).
             string locoId = loco?.id;
             foreach (Car c in sources) FeedLog.Chain(c.id, locoId);
-            foreach (string load in loads) Move(holder, sources, load, dt);
+            foreach (string load in loads) Move(loco, holder, sources, load, dt, lashUp);
         }
 
         // The aux cars the holder draws from, farthest first (null when there are none to walk). 2.3.0: split out of Run so an
@@ -128,7 +128,7 @@ namespace AuxFuelCars
 
         // A car's slot for a load, from that car's own definition (never the locomotive's per-load slot cache, which
         // would hand a tender's index to an aux car with a different layout).
-        private static int SlotFor(Car car, string loadId)
+        internal static int SlotFor(Car car, string loadId)
         {
             var slots = car.Definition.LoadSlots;
             for (int i = 0; i < slots.Count; i++)
@@ -136,7 +136,8 @@ namespace AuxFuelCars
             return -1;
         }
 
-        private static void Move(Car holder, List<Car> sources, string load, float dt)
+        // 2.3.3: loco and lashUp are only for the debug log's line (Proof), behind its switch.
+        private static void Move(Car loco, Car holder, List<Car> sources, string load, float dt, bool lashUp)
         {
             int hs = SlotFor(holder, load);
             if (hs < 0) return;
@@ -148,8 +149,14 @@ namespace AuxFuelCars
             if (!(deficit >= Logic.MinMove)) return;
 
             float total = DrawFrom(sources, load, deficit, dt);
-            if (total <= 0f) return;
-            holder.SetLoadInfo(hs, new CarLoadInfo(load, Math.Min(cap, have + total), held?.OriginId));
+            if (total <= 0f)
+            {
+                if (DebugLog.On) Proof.ProveNone(loco, holder, sources, load, deficit, lashUp);
+                return;
+            }
+            float now = Math.Min(cap, have + total);
+            holder.SetLoadInfo(hs, new CarLoadInfo(load, now, held?.OriginId));
+            if (DebugLog.On) Proof.ProveTopUp(loco, holder, sources, load, have, now, cap, total, lashUp);
         }
 
         // Takes up to deficit of load from the sources, farthest first, at the tower's rate (times Faster Fueling's) for dt, writes the

@@ -1,4 +1,4 @@
-// Aux Fuel Cars and Remote MU 2.3.0: the three cars, cloned from the game's own definitions with modifyAs, and (modifyMap, at
+// Aux Fuel Cars and Remote MU 2.3.3: the three cars, cloned from the game's own definitions with modifyAs, and (modifyMap, at
 // the end) diesel by waybill for the Auxiliary Diesel Car at the interchanges and the diesel stands. No bundles and no
 // model edits: a clone is filed under the pack that owns its base, so "./tankcar01", "./tankcar02" and
 // "./lt-462-p43a" resolve to the stock models (AssetPackManager.LoadDefinitions, 0.6.2). Info.json requires the three

@@ -2,7 +2,7 @@
 
 **Nexus Mods** https://www.nexusmods.com/railroader/mods/475
 
-This is the source of Aux Fuel Cars and Remote MU 2.3.0. The ready-made zip is on the Nexus page.
+This is the source of Aux Fuel Cars and Remote MU 2.3.3. The ready-made zip is on the Nexus page.
 
 More range for your engines: cars that carry extra fuel and water and keep the engine topped up. Plus remote MU:
 a helper engine anywhere in the train follows the lead.
@@ -207,6 +207,7 @@ In game: Preferences > Mods > Aux Fuel Cars and Remote MU (from the main menu or
 - Lash-up feed, default on. Off: in a diesel lash-up only the unit coupled to an aux car is topped up. Only the
   host tops up, so in multiplayer only the host's value acts.
 - Debug log (for bug reports), default off: writes the details described under SEEING IT WORK. One switch for every mod of ours that has it, on this computer only.
+  The row always shows whether the log is on now, also when another mod switched it.
 - In multiplayer the host's settings rule: the host's choices go to every player (and to anyone who joins later),
   so everyone's helpers and brake gauges agree. On a player who joined, the section shows the host's setting and
   can't be changed; their own setting applies when they host or play alone.
@@ -268,13 +269,26 @@ them by hand. This version makes its cars from the game's own definitions instea
 Player.log, at startup, has one line from the mod's data script (the map line with the interchanges and diesel stands, and a
 warning if a map has none) and one line from the program (the log lines still start with the old
 name, Auxiliary Fuel Cars):
-  Auxiliary Fuel Cars: 2.3.0 loaded: steam top-up on, diesel top-up on, remote MU on, helper engines' air on (Remote
-  MU setting: on, helper engines work the air: on, lash-up feed: on)
+  Auxiliary Fuel Cars: 2.3.3 loaded: steam top-up on, diesel top-up on, remote MU on, helper engines' air on (Remote
+  MU setting: on, helper engines work the air: Always, lash-up feed: on)
 Saving the settings adds one "settings saved" line. Nothing else from the mod while you play: warnings and errors only.
 The details (the world's Remote MU setting at each load, the aux cars defined, other packs' cars, an engine that lost its
 lead and went to idle, and the car types each interchange diesel loader and diesel stand ended up with) are in the debug log: Preferences > Mods > Aux Fuel Cars and Remote MU > "Debug log (for bug
 reports)" writes Documents\Railroader\Logs\ashenmare-debug-<date>-<time>.log, one file shared by every mod of ours that
 has the switch. Send that file with a bug report.
+With the log on, the file also shows the mod at work. A line is written when something happens, and at most one a
+minute for something that keeps going, so a few minutes of play are enough to check each part:
+  topup-start, topup, topup-full: an engine drew from its aux cars. was and now are its tender or tank before and
+    after, far is the car it drew from first, auxLeft is what the cars still hold, rate is the speed in units a second.
+  topup-none: the engine is short but the cars gave nothing. feedOff counts the cars with Feed unticked.
+  taker-topup and tank-topup lines: the same for another mod's cars and engine tanks.
+  feed-box: a car's Feed box was ticked or unticked.
+  mu-follow, mu-helper, mu-lost, mu-lost-lead, mu-released: a helper picked up its lead through the train, its
+    throttle and reverser beside the lead's, and how the link ended.
+  helper-air-start, helper-air, helper-air-feed, helper-air-stop: a helper works the brake pipe. target is the lead's
+    pipe pressure it steers to, pipe and mainRes are the helper's own, and why says what stopped it.
+  fuel-speeds, world-setting, settings-saved: Faster Fueling's speeds as followed, the host's settings as they
+    arrive, and a save in Preferences.
 
 ## For other mods
 A read-only data feed, "aux-fuel-cars", listed with Mod Feeds: each aux car (what it holds, which engine it feeds) and
@@ -289,6 +303,12 @@ still fill and move; MU stays the game's own. A map with no interchange diesel l
 has fewer places to go.
 
 ## Changes
+2.3.3: Added: with the debug log on, the file shows each thing the mod does as it happens (a top-up, a helper picking up its lead,
+  a helper working the brake pipe), so a test takes minutes (SEEING IT WORK).
+  Fixed: the Debug log row always shows whether the log is on. It could read off while another mod had the log on, and saving
+  any setting here then switched the log off for every mod.
+2.3.2: Fixed: a crash can no longer leave a broken debug switch file. Updated the mod feed code.
+2.3.1: Fixed: settings are saved safely, so a crash can't lose them.
 2.3.0: Added engine tanks: another mod can declare a tank kept on a diesel's own data (a steam generator's water) for aux cars to fill (ENGINE TANKS).
   Added takers: another mod's cars that are not engines but need fuel or water (a steam heater car) take it from coupled aux cars (CARS THAT TAKE).
   Changed Lash-up feed (on by default): a diesel's chain now steps over an aux car that gives it nothing, such as a water car, so a loco followed
@@ -309,8 +329,8 @@ has fewer places to go.
   (tested in game: helpers charge the pipe with the lead under the AE; Off and By hand only also tested). A choice
   already saved, and one carried over from an older setting, is kept; only a missing one is Always.
 2.1.2: Helper engines work the air has three choices: Off, By hand only and Always. By hand only:
-  helpers work the air while you drive the lead and leave it alone while the Auto Engineer drives (as in 2.0.9);
-  Always is 2.1.1's behavior. A setting that was on becomes By hand only; one that was off stays Off. The data feed
+  helpers work the air while you drive the lead and leave it alone while the Auto Engineer drives. Always: helpers
+  work the air under the Auto Engineer too. A setting that was on becomes By hand only; one that was off stays Off. The data feed
   adds helperAir.
 2.1.1: The Auto Engineer's copy of the train's air now has the helpers' main reservoirs in it. A malformed
   aux-fuel-cars.json in one mod no longer drops every mod's declared cars, and a car id shaped like a date is read as
