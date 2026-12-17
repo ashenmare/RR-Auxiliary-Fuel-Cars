@@ -1,4 +1,4 @@
-# Aux Fuel Cars and Remote MU feed (AuxFuelCars.Api), Aux Fuel Cars and Remote MU 2.3.3
+# Aux Fuel Cars and Remote MU feed (AuxFuelCars.Api), Aux Fuel Cars and Remote MU 2.3.5
 
 Aux Fuel Cars and Remote MU publishes a small read-only feed: `AuxFuelCars.Api` in `AuxFuelCars.dll`. From 2.0.9 it is also listed with Mod Feeds (the shared `ModFeeds.cs`, Revision 5) as `aux-fuel-cars`, with a description of every top-level key, so a mod that carries `ModFeeds.cs` finds it with `ModFeeds.List()` and reads it with `ModFeeds.Read("aux-fuel-cars")`. A mod without it can read it by reflection, with no reference and no load order, to show the aux cars (what they hold, which engine they feed) and the Remote MU helpers (which lead each follows, and whether it works the air). This file gives the ashenmare feed convention first, then this feed's schema.
 

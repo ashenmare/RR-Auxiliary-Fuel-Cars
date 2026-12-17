@@ -17,19 +17,19 @@ namespace AuxFuelCars
     internal static class HostSetting
     {
         internal const string ObjectId = "ashenmare.aux-fuel-cars";
-        // 2.3.0: the rules the full mod gained after the embedded build's 1.2.0 (takers, engine tanks, a lash-up walk stepping over a
+        // The rules the full mod gained after the embedded build's 1.2.0 (takers, engine tanks, a lash-up walk stepping over a
         // taker or an aux car that gives nothing). src/TopUp.cs and src/OpenCars.cs are shared with the embedded build, whose own
         // HostSetting (embedded/Seams.cs) answers false, so its behavior stays 1.2.0's.
         internal static bool FullMod => true;
         internal const string RemoteMuKey = "remoteMu";
-        // 2.0.8: rear engines work the air. Every computer steps the air for the trains it simulates (the host's air
+        // Rear engines work the air. Every computer steps the air for the trains it simulates (the host's air
         // corrects a client's about once a second, TrainController.SendAirIfNeeded / HandleBatchCarAirUpdate), so all of
-        // them follow the host's value, as for Remote MU. 2.1.2: three choices (Logic.HelperAir) as an Int under their
-        // own key; the 2.0.8 to 2.1.1 bool key is removed from the world at the host's next write (every player runs the
+        // them follow the host's value, as for Remote MU. Three choices (Logic.HelperAir), as an Int under their
+        // own key; the older bool key is removed from the world at the host's next write (every player runs the
         // same version: the mod is required, README.txt MULTIPLAYER), so a save keeps no dead key.
         internal const string HelperAirKey = "helperAir";
         internal const string OldRearAirKey = "rearAir";
-        // 2.1.0: the lash-up feed. Only the host tops up, so only its value acts; it is shared so a client's Preferences
+        // The lash-up feed. Only the host tops up, so only its value acts; it is shared so a client's Preferences
         // can show it.
         internal const string LashUpKey = "lashUp";
 
@@ -133,7 +133,7 @@ namespace AuxFuelCars
             _lashObserver = kv.Observe(LashUpKey, v => { int was = _worldLashUp; _worldLashUp = v.IsNull ? -1 : (v.BoolValue ? 1 : 0); if (DebugLog.On) Heard(LashUpKey, was, _worldLashUp); }, true);
         }
 
-        // 2.3.3: the world's value of a setting as this computer just read it, for the debug log: at each world
+        // The world's value of a setting as this computer just read it, for the debug log: at each world
         // load (what the save or the host holds), and whenever the host writes another. -1 is none (this computer's own
         // setting applies), 0 and 1 off and on, helperAir 0 Off, 1 By hand only, 2 Always. Never throws into the game's observer.
         private static void Heard(string key, int was, int now)

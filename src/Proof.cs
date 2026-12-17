@@ -9,7 +9,7 @@ using Model.Physics.Air;
 
 namespace AuxFuelCars
 {
-    // 2.3.3: the debug log's proof lines for what the mod does to the game, so a tester with the debug log on
+    // The debug log's proof lines for what the mod does to the game, so a tester with the debug log on
     // confirms each feature in minutes: the top-up (engines, takers, engine tanks) and helper engines working the air. Every
     // method here is called behind the DebugLog.On test (tools/debuggate.py holds each call site to it), so with the log off
     // nothing here runs and nothing is built. The lines are per event (a top-up starting, a tender coming full, a brake pipe

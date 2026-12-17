@@ -78,7 +78,7 @@ namespace AuxFuelCars
         }
 
         // Fill the cache from one answer (internal for the gate).
-        // 2.3.3: the debug log gets what is followed, once in each world and whenever it changes (the read is
+        // The debug log gets what is followed, once in each world and whenever it changes (the read is
         // made every CacheSeconds while a top-up runs, so never more often than that).
         internal static void Apply(object answer)
         {

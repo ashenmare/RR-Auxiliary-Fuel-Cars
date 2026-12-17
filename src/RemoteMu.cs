@@ -50,7 +50,7 @@ namespace AuxFuelCars
         // it lost, and the host's once-a-second locomotive postfix (TopUp.cs) puts its throttle to idle once
         // (ReleaseIfLost). A player who cuts its air in or unticks MU has taken it back: it's forgotten, not touched.
         // Ids, not objects, under a lock: the AE's caches may ask from elsewhere. Cleared at world unload.
-        // 2.0.8: each helper's lead (its car id) and which way the walk found it, for helper engines working the air
+        // Each helper's lead (its car id) and which way the walk found it, for helper engines working the air
         // (RearAir.cs asks IsRemote every physics tick) and for the feed (Links). A struct value: no allocation per tick.
         // An entry for a helper that was deleted or sold while linked stays until the world unloads, but
         // nothing walks the train's cars for it any more: the air hook goes by FollowSerial, which moves only when the
@@ -66,7 +66,7 @@ namespace AuxFuelCars
             internal bool LeadTowardF;   // the lead was found walking from the helper's F end (else its R end)
         }
 
-        // 2.3.3: the debug log's lines, each at the moment a link changes, never per tick: mu-follow when the
+        // The debug log's lines, each at the moment a link changes, never per tick: mu-follow when the
         // remote walk first answers for a helper (or answers with another lead or from the other side), mu-released when a
         // helper it answered for is the game's again (vanilla found a lead, MU unticked, air cut in), mu-lost when it finds no
         // lead any more or Remote MU was switched off, and mu-lost-lead when the host then idles it. mu-helper is the proof the
@@ -181,6 +181,7 @@ namespace AuxFuelCars
 
         private static void Postfix(BaseLocomotive __instance, ref BaseLocomotive __result)
         {
+            if (!Live.Up) return;   // Switched off, the game's own behavior
             try
             {
                 BaseLocomotive self = __instance;

@@ -8,7 +8,7 @@ namespace AuxFuelCars
     // The game-side half of the world rows (WorldRows.cs): every component that carries rr/diesel-fuel, read from the loaded world.
     // CHECK: OpsController.Shared.AllIndustryComponents (IndustryComponent[]), IndustryComponent.Industry / subIdentifier / carTypeFilter
     // (CarTypeFilter.ToString() is its query string), InterchangedIndustryLoader.loadId, IndustryUnloader.loadId / orderLoads /
-    // orderAwayEmpties, Industry.identifier (0.6.3 decompile, Model.Ops).
+    // orderAwayEmpties, Industry.identifier (Model.Ops).
     internal static class WorldDetail
     {
         [MethodImpl(MethodImplOptions.NoInlining)]

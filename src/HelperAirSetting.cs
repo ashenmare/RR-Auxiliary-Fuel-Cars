@@ -4,15 +4,15 @@ using Newtonsoft.Json.Linq;
 
 namespace AuxFuelCars
 {
-    // 2.1.2: the "Helper engines work the air" setting in settings.json (BCL and Newtonsoft only: tools/gamecheck runs
+    // The "Helper engines work the air" setting in settings.json (BCL and Newtonsoft only: tools/gamecheck runs
     // it with the game's own Newtonsoft, and Main.LoadSettings may name it).
     //
     // Keys, the first one present deciding:
-    //   helperAir  (2.1.2, the dropdown; the key in any case, 2.2.0) "Off", "By hand only" or "Always"; trimmed, any case, as the section's dropdown
+    //   helperAir  (the dropdown; the key in any case) "Off", "By hand only" or "Always"; trimmed, any case, as the section's dropdown
     //              reads a choice (SettingsSection ValueIn). Any other value, null too, is the default for this setting
     //              alone, as the dropdown shows it, and doesn't fall through to the older key (so the mod runs what the
     //              dropdown shows; tools/gamecheck checks it with the section's own ValueIn).
-    //   rearAir    (2.0.8 to 2.1.1, a toggle) true = By hand only (2.1.2's choice for it, kept),
+    //   rearAir    (the older toggle) true = By hand only,
     //              false = Off. Read only when helperAir isn't in the file; read as the toggle was (the key in any case; a
     //              bool, a number or a text Newtonsoft converts); anything else is the default.
     //
@@ -43,7 +43,7 @@ namespace AuxFuelCars
         {
             from = Source.Default;
             if (o == null) return Default;
-            // 2.2.0: the key in any case, as the settings section (Revision 10) and JsonConvert find it.
+            // The key in any case, as the settings section (Revision 10) and JsonConvert find it.
             if (o.TryGetValue(Key, StringComparison.OrdinalIgnoreCase, out JToken t))
             {
                 from = Source.Choice;
@@ -55,7 +55,7 @@ namespace AuxFuelCars
                 }
                 return Default;
             }
-            // As the toggle's own binding read it (2.0.8 to 2.1.1: Newtonsoft's field binding ignores
+            // As the older toggle's own binding read it (Newtonsoft's field binding ignores
             // a key's case, and converts 0.0 and 1.0 to a bool), so "RearAir": false and "rearAir": 0.0 stay Off.
             if (o.TryGetValue(OldKey, StringComparison.OrdinalIgnoreCase, out JToken old) && old.Type != JTokenType.Null
                 && (old.Type == JTokenType.Boolean || old.Type == JTokenType.Integer || old.Type == JTokenType.Float || old.Type == JTokenType.String))

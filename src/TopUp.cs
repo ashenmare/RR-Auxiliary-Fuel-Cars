@@ -22,10 +22,10 @@ namespace AuxFuelCars
     //   diesel:      from both ends (aux - loco - aux, loco - aux - aux)
     // It passes over the mod's own cars that carry a load the holder takes (Feed on or off) and stops at anything
     // else, so loco - tender - aux - tender - loco shares the aux car between both engines.
-    // 2.1.0: other packs' declared cars (OpenCars, aux-fuel-cars.json) are aux cars too, for the loads they declare.
+    // Other packs' declared cars (OpenCars, aux-fuel-cars.json) are aux cars too, for the loads they declare.
     // And the lash-up feed (the Lash-up feed setting, on by default): a diesel's walk also passes over
     // directly coupled diesel units, so diesel - diesel - aux fills both units; any other car still ends it.
-    // 2.3.0: under the same setting a declared taker (a heater car) counts as a diesel
+    // Under the same setting a declared taker (a heater car) counts as a diesel
     // unit in that walk, for an engine's chain and for a taker's own, so diesel - heater - aux feeds the diesel and
     // heater - heater - aux fills both heaters. A steam engine's walk has no lash-up, so a taker still ends it.
     // And an aux car that gives none of the walker's loads is stepped over too (diesel - water car - diesel car).
@@ -41,14 +41,14 @@ namespace AuxFuelCars
         // The loads of the Run in progress (the caller's array, read by IsAuxNow).
         private static string[] _loads;
         private static readonly Func<Car, bool> IsAuxNow = c => IsAux(c, _loads);
-        // The cars a lash-up walk steps over: diesel units and (2.3.0, full mod only) declared takers, which count as diesel units
+        // The cars a lash-up walk steps over: diesel units and (full mod only) declared takers, which count as diesel units
         // there, and an aux car that gives none of the walker's loads (a water car in a diesel's walk), which the walk steps over
         // as it does a diesel unit and Logic.AuxOnly then drops as a source. Only ever used under Lash-up (a steam engine's walk
         // has none, so a diesel car still ends a steam chain). The embedded build steps over diesel units alone, as it always has.
         private static readonly string[] AllLoads = { Logic.Diesel, Logic.Water, Logic.Coal };
         private static readonly Func<Car, bool> PassDiesel = c => c is DieselLocomotive || (HostSetting.FullMod && (OpenCars.IsTaker(c.DefinitionInfo?.Identifier) || IsAnyAux(c)));
         private static readonly Func<Car, Car, Car> NextCar = Next;
-        // 2.3.0: set by OpenEngineTanks.Set when a pack declared an engine tank, else null (the embedded build never sets it).
+        // Set by OpenEngineTanks.Set when a pack declared an engine tank, else null (the embedded build never sets it).
 #pragma warning disable CS0649   // never assigned in the embedded build, which shares this file and declares no engine tanks
         internal static volatile Action<DieselLocomotive, float, bool> EngineTankHook;
 #pragma warning restore CS0649
@@ -63,7 +63,7 @@ namespace AuxFuelCars
             foreach (string load in loads) Move(loco, holder, sources, load, dt, lashUp);
         }
 
-        // The aux cars the holder draws from, farthest first (null when there are none to walk). 2.3.0: split out of Run so an
+        // The aux cars the holder draws from, farthest first (null when there are none to walk). Split out of Run so an
         // engine's tank on a key (EngineTankTopUp) walks the very same chain.
         internal static List<Car> Sources(Car holder, Car notThisWay, Car.LogicalEnd[] ends, string[] loads, bool lashUp)
         {
@@ -112,7 +112,7 @@ namespace AuxFuelCars
             return null;
         }
 
-        // One of the mod's own cars, or (2.1.0) a car another pack declared, with a slot for a load the holder takes
+        // One of the mod's own cars, or a car another pack declared, with a slot for a load the holder takes
         // that it gives (OpenCars.Gives: a declared car's own list of loads, when it has one).
         internal static bool IsAux(Car car, string[] loads)
         {
@@ -136,7 +136,7 @@ namespace AuxFuelCars
             return -1;
         }
 
-        // 2.3.3: loco and lashUp are only for the debug log's line (Proof), behind its switch.
+        // loco and lashUp are only for the debug log's line (Proof), behind its switch.
         private static void Move(Car loco, Car holder, List<Car> sources, string load, float dt, bool lashUp)
         {
             int hs = SlotFor(holder, load);
@@ -187,7 +187,7 @@ namespace AuxFuelCars
         }
     }
 
-    // Steam: a postfix on SteamLocomotive.PeriodicUpdate (0.6.2: burns in PeriodicUpdateConsumeFuel, called from it).
+    // Steam: a postfix on SteamLocomotive.PeriodicUpdate (burns in PeriodicUpdateConsumeFuel, called from it).
     // ArticulatedSteamLocomotive doesn't override it, so this covers articulateds too.
     [HarmonyPatch]
     internal static class SteamTopUpPatch
@@ -212,11 +212,11 @@ namespace AuxFuelCars
         private static MethodBase TargetMethod() => AccessTools.Method(typeof(SteamLocomotive), "PeriodicUpdate", new[] { typeof(float) });
 
         private static readonly Car.LogicalEnd[] Both = { Car.LogicalEnd.A, Car.LogicalEnd.B };
-        // Made once, filled in place for each engine (2.2.0; the main thread, one engine at a time).
+        // Made once, filled in place for each engine (the main thread, one engine at a time).
         private static readonly Car.LogicalEnd[] Rear = new Car.LogicalEnd[1];
         private static readonly string[] Loads = new string[2];
 
-        // 2.2.3: the game answers rr/coal as every steam engine's FuelLoadId (SteamLocomotiveDefinition.FuelLoadId), but an
+        // The game answers rr/coal as every steam engine's FuelLoadId (SteamLocomotiveDefinition.FuelLoadId), but an
         // oil-fired engine (Oil Conversion) burns diesel from its tender's slot. So the fuel is read from the holder's own
         // slots: a diesel slot and no coal slot is oil, anything else is the game's answer. Cached per holder definition
         // (the scan would otherwise run every second for every engine); a lookup allocates nothing.
@@ -244,6 +244,7 @@ namespace AuxFuelCars
 
         private static void Postfix(SteamLocomotive __instance, float dt)
         {
+            if (!Live.Up) return;   // Switched off, the game's own behavior
             if (!StateManager.IsHost) return;
             try { RemoteMuPatch.ReleaseIfLost(__instance); }
             catch (Exception e) { Util.WarnOnceWhole("mu-release", "couldn't idle a remote MU helper that lost its lead (logged once): ", e); }
@@ -277,10 +278,11 @@ namespace AuxFuelCars
         private static MethodBase TargetMethod() => AccessTools.Method(typeof(DieselLocomotive), "PeriodicUpdate", new[] { typeof(float) });
 
         private static readonly Car.LogicalEnd[] Both = { Car.LogicalEnd.A, Car.LogicalEnd.B };
-        private static readonly string[] Loads = new string[1];   // made once, filled in place (2.2.0)
+        private static readonly string[] Loads = new string[1];   // made once, filled in place
 
         private static void Postfix(DieselLocomotive __instance, float dt)
         {
+            if (!Live.Up) return;   // Switched off, the game's own behavior
             if (!StateManager.IsHost) return;
             try { RemoteMuPatch.ReleaseIfLost(__instance); }
             catch (Exception e) { Util.WarnOnceWhole("mu-release", "couldn't idle a remote MU helper that lost its lead (logged once): ", e); }
@@ -289,7 +291,7 @@ namespace AuxFuelCars
                 DieselLocomotive loco = __instance;
                 if (loco == null || loco.set == null || loco.IsInBardo) return;
                 if (!(loco.Definition is DieselLocomotiveDefinition def)) return;
-                // 2.1.0: the host's Lash-up feed setting (the top-up runs only on the host).
+                // The host's Lash-up feed setting (the top-up runs only on the host).
                 Loads[0] = def.FuelLoadId;
                 TopUp.Run(loco, loco, null, Both, Loads, dt, HostSetting.LashUp);
             }
@@ -297,7 +299,7 @@ namespace AuxFuelCars
             {
                 Util.WarnOnceWhole("diesel", "diesel top-up failed (logged once; it keeps trying): ", e);
             }
-            // 2.3.0: a tank another pack keeps on the engine's keys (OpenEngineTanks); null in the embedded build, and while none is declared.
+            // A tank another pack keeps on the engine's keys (OpenEngineTanks); null in the embedded build, and while none is declared.
             Action<DieselLocomotive, float, bool> tanks = TopUp.EngineTankHook;
             if (tanks == null) return;
             try { tanks(__instance, dt, HostSetting.LashUp); }

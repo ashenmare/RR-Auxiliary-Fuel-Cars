@@ -44,7 +44,7 @@ namespace AuxFuelCars
 
         internal static bool Has(string id) => id != null && _cars.ContainsKey(id);
 
-        // 2.3.0: the declared takers' definition ids (OpenTakers.Set keeps it; empty in the embedded build, which has no takers).
+        // The declared takers' definition ids (OpenTakers.Set keeps it; empty in the embedded build, which has no takers).
         // Here, not in OpenTakers, because TopUp.cs (shared with the embedded build) asks it when it walks a lash-up.
         private static volatile HashSet<string> _takerIds = new HashSet<string>(StringComparer.Ordinal);
 
@@ -96,7 +96,7 @@ namespace AuxFuelCars
             if (v < 1) { log.Add(Where(pack) + "has format " + v + ", which isn't one; skipped"); return entries; }
             if (!(root["cars"] is JArray cars))
             {
-                // 2.3.0: a file that declares only takers (OpenTakers) or engine tanks (OpenEngineTanks) needs no cars list.
+                // A file that declares only takers (OpenTakers) or engine tanks (OpenEngineTanks) needs no cars list.
                 if (HostSetting.FullMod && (root["takers"] != null || root["engineTanks"] != null)) return entries;
                 log.Add(Where(pack) + "has no \"cars\" list; skipped");
                 return entries;

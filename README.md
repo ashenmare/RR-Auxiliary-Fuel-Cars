@@ -2,7 +2,7 @@
 
 **Nexus Mods** https://www.nexusmods.com/railroader/mods/475
 
-This is the source of Aux Fuel Cars and Remote MU 2.3.3. The ready-made zip is on the Nexus page.
+This is the source of Aux Fuel Cars and Remote MU 2.3.5. The ready-made zip is on the Nexus page.
 
 More range for your engines: cars that carry extra fuel and water and keep the engine topped up. Plus remote MU:
 a helper engine anywhere in the train follows the lead.
@@ -230,6 +230,13 @@ The cars themselves have no settings.
 The first time you load a save made before you installed it, the game asks "This Save Uses Different Mods":
 choose "Keep My Current Mods" so Aux Fuel Cars and Remote MU stays on for that load.
 
+## Changing mods while the game runs
+Ticking or unticking any mod in Manage Mods reloads every mod. Before 2.3.4 this mod took its hooks off the game's engine
+methods and put them back on each reload, which is risky for methods several mods share. Now the hooks go on once, when
+the mod first loads, and are never taken off. If you untick the mod, the hooks stay in the game but the mod's code
+returns at once: engines are no longer topped up and MU is the game's own, until you restart the game. Ticking it again
+switches it back on. Changing other mods reloads this mod too, but its hooks stay on.
+
 ## Multiplayer
 Everyone needs it, at the same version. The cars are new car definitions, and each computer builds its own from its
 own mods, so the game treats this mod as required: a player without it, or with a different version, gets "This
@@ -269,8 +276,9 @@ them by hand. This version makes its cars from the game's own definitions instea
 Player.log, at startup, has one line from the mod's data script (the map line with the interchanges and diesel stands, and a
 warning if a map has none) and one line from the program (the log lines still start with the old
 name, Auxiliary Fuel Cars):
-  Auxiliary Fuel Cars: 2.3.3 loaded: steam top-up on, diesel top-up on, remote MU on, helper engines' air on (Remote
+  Auxiliary Fuel Cars: 2.3.5 loaded: steam top-up on, diesel top-up on, remote MU on, helper engines' air on (Remote
   MU setting: on, helper engines work the air: Always, lash-up feed: on)
+Unticking the mod in Manage Mods adds one line, "switched off; its hooks stay in the game, doing nothing, until the game restarts".
 Saving the settings adds one "settings saved" line. Nothing else from the mod while you play: warnings and errors only.
 The details (the world's Remote MU setting at each load, the aux cars defined, other packs' cars, an engine that lost its
 lead and went to idle, and the car types each interchange diesel loader and diesel stand ended up with) are in the debug log: Preferences > Mods > Aux Fuel Cars and Remote MU > "Debug log (for bug
@@ -303,6 +311,9 @@ still fill and move; MU stays the game's own. A map with no interchange diesel l
 has fewer places to go.
 
 ## Changes
+2.3.5: Changed: the changing-mods text above says only what the code does; the hooks are as in 2.3.4. Nothing else changed.
+2.3.4: Changed: changing mods in Manage Mods no longer takes this mod's hooks off the game and puts them back; they go on once and
+  stay until the game restarts, and an unticked mod switches itself off (CHANGING MODS WHILE THE GAME RUNS). The cars, the data and the settings are as in 2.3.3.
 2.3.3: Added: with the debug log on, the file shows each thing the mod does as it happens (a top-up, a helper picking up its lead,
   a helper working the brake pipe), so a test takes minutes (SEEING IT WORK).
   Fixed: the Debug log row always shows whether the log is on. It could read off while another mod had the log on, and saving

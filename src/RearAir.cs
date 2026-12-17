@@ -18,7 +18,7 @@ namespace AuxFuelCars
     // are run the way the lead's own brake valve runs its, toward the lead's pipe target, so the rear charges the
     // pipe and applies and releases from its end too.
     //
-    // How the game does it (0.6.2, SetAirGraph.cs): every physics tick, UpdateTopology walks the train's cars in index
+    // How the game does it (SetAirGraph.cs): every physics tick, UpdateTopology walks the train's cars in index
     // order, sets each car's two end connections (:313-347: element i's B end reaches element i+1's brake pipe when the
     // hoses are on, valve = the smaller of the two angle cocks, 0 under 0.01; an end with no hose vents to air through
     // its own cock), and for each engine runs UpdateLocomotiveValves: UpdateCachedShouldDeferToLocomotiveAir (which asks
@@ -44,10 +44,10 @@ namespace AuxFuelCars
     //   off with its cock open), so a cut held behind closed cocks stays held and an open cock dumps as in the game.
     //   The walk follows the game's own representation: a valve is stored 0 or at least 0.01.
     // - S3: while the Auto Engineer drives the lead, the helper doesn't work the air (the AE plans braking without it).
-    //   2.0.10: it does, with the AE's copy wired (below); the stand-aside stays only for a helper short of air.
+    //   It does, with the AE's copy wired (below); the stand-aside stays only for a helper short of air.
     // - S2: fail closed. Nothing is kept between ticks because the game closes a cut-out engine's pipe valves and sets
     //   its target to -1 on every tick before this runs. On the next step of a train whose
-    //   helper it worked (2.0.10: per graph, below), the postfix checks that this still holds for every cut-out engine,
+    //   helper it worked (per graph, below), the postfix checks that this still holds for every cut-out engine,
     //   before any early return; if a game update changes it, the hook closes them itself, stands down and warns once
     //   (once per world). Before each write it also checks the two
     //   pipe connections are laid out as in 0.6.2 (AirGraphConfigurator.ConfigureLocomotive: +2 main reservoir to pipe,
@@ -141,7 +141,7 @@ namespace AuxFuelCars
             MethodInfo topo = sag.GetMethod("UpdateTopology", I, null, Type.EmptyTypes, null);
             MethodInfo clone = sag.GetMethod("CloneSnapshot", I);
             FieldInfo graph = sag.GetField("_graph", I), cars = sag.GetField("_cars", I), map = sag.GetField("_carIndexMap", I);
-            // 2.1.0: internal static float AutoEngineer.TrainBrake.CalculatePropagationDelay(int carCount)
+            // internal static float AutoEngineer.TrainBrake.CalculatePropagationDelay(int carCount)
             // (read by BrakePressureSimulator.LookaheadTime).
             MethodInfo delay = typeof(AutoEngineer).GetNestedType("TrainBrake", BindingFlags.NonPublic | BindingFlags.Public)
                 ?.GetMethod("CalculatePropagationDelay", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(int) }, null);
@@ -223,7 +223,7 @@ namespace AuxFuelCars
             // The cheap conditions first; the lead's orders and the pipe walk only when every other one holds.
             if (!Logic.WorksAir(remoteOn, rearOn, helper.IsMuEnabled, helper.IsCutOut, deferred, remote, leadCutIn, leadIn, true, true)) return false;
             // Always: the Auto Engineer doesn't stand a helper aside; under it only the feed
-            // waits on the latch (RearAirPatch.Postfix). By hand only (2.0.9's rule): while the AE drives the lead the
+            // waits on the latch (RearAirPatch.Postfix). By hand only: while the AE drives the lead the
             // helper stands aside, so the live train and the AE's copy are the game's own; its orders are read only then.
             bool aeOk = Logic.AeOk(air, air == HelperAir.ByHand && AeDrives(leadCar));
             bool whole = aeOk && PipeWhole(g, ref graph, cars.Count, i, li);
@@ -250,7 +250,7 @@ namespace AuxFuelCars
             return "works";
         }
 
-        // 2.1.0: the game's propagation delay for a train of this many cars (AutoEngineer.TrainBrake, internal, bound at
+        // The game's propagation delay for a train of this many cars (AutoEngineer.TrainBrake, internal, bound at
         // load), the brake predictor's look-ahead.
         internal static Func<int, float> PropagationDelay;
 
@@ -401,7 +401,7 @@ namespace AuxFuelCars
         // step a helper works; read by the copy patch. A helper deleted while latched stays listed until the next world
         // load (one reference, never stepped again). Main thread only, as _written.
         private static readonly HashSet<Car> _feeding = new HashSet<Car>(ByReference<Car>.Instance);
-        // 2.1.0: the list size at which the next sweep runs, so a sweep doesn't run (and allocate)
+        // The list size at which the next sweep runs, so a sweep doesn't run (and allocate)
         // on every add once more than 16 graphs are listed.
         private static int _sweepAt = 16;
         private static readonly Predicate<SetAirGraph> IsDisposed = RearAirMembers.Disposed;
@@ -454,6 +454,7 @@ namespace AuxFuelCars
 
         private static void Postfix(SetAirGraph __instance, ref AirGraph ____graph, IReadOnlyList<Car> ____cars, Dictionary<Car, int> ____carIndexMap)
         {
+            if (!Live.Up) return;   // Switched off, the game's own behavior
             int serial = RemoteMuPatch.FollowSerial;
             bool followed = serial != _seen;
             _seen = serial;
@@ -499,7 +500,7 @@ namespace AuxFuelCars
                     float target = RearAir.Apply(ref ____graph, rs, cs, lead, cylinder);
                     // Under the AE and not latched: vent only (the game's clamp then never feeds either: it raises the
                     // pipe to the target only through an open vent, AirGraphConfigurator.ClampReservoir). Reached under
-                    // the AE only with Always (2.1.2: By hand only stood the helper aside in Works).
+                    // the AE only with Always; By hand only stands the helper aside in Works.
                     if (!latched && RearAirMembers.AeDrives(lead.car)) ____graph.SetConnectionValve(cs + 2, 0f);
                     RearAirMembers.SetBrakeLineTarget(__instance, i, target);
                     if (DebugLog.On) Proof.ProveAir(car, lead.car, target, ref ____graph, rs, cs, latched);
@@ -534,10 +535,10 @@ namespace AuxFuelCars
         }
     }
 
-    // The Auto Engineer's copy of the graph (2.0.10): every cut-out engine's pipe feed and vent closed, as the game itself
+    // The Auto Engineer's copy of the graph: every cut-out engine's pipe feed and vent closed, as the game itself
     // sets them every tick; then, for each helper that works the air and feeds now or can within the AE's look-ahead
-    // (2.1.0, Logic.WireCopy: its latch, its main reservoir and its compressor in the copy, the horizon from the train's
-    // car count), its vent connection retargeted to the lead's brake pipe and opened, at its own rate, and (2.1.1) its
+    // (Logic.WireCopy: its latch, its main reservoir and its compressor in the copy, the horizon from the train's
+    // car count), its vent connection retargeted to the lead's brake pipe and opened, at its own rate, and its
     // feed connection retargeted to join its main reservoir to the lead's, opened, at its own rate. Only on a graph the
     // hook wrote last step: any other copy is already the game's own.
     [HarmonyPatch]
@@ -549,6 +550,7 @@ namespace AuxFuelCars
 
         private static void Postfix(SetAirGraph __instance, AirGraphSnapshot __result, ref AirGraph ____graph, IReadOnlyList<Car> ____cars, Dictionary<Car, int> ____carIndexMap)
         {
+            if (!Live.Up) return;   // Switched off, the game's own behavior
             if (!RearAirPatch.Wrote(__instance)) return;
             try
             {
@@ -566,8 +568,8 @@ namespace AuxFuelCars
                     copy.SetConnectionValve(cs + 2, 0f);
                     copy.SetConnectionValve(cs + 3, 0f);
                     // The hook's own rule, now, on the live graph (a graph rebuilt since its last step has no open joint, so
-                    // no helper works on it until the next step). 2.1.2: only with Always. By hand only never wires: the
-                    // copy keeps the closed valves only, as the game makes it (2.0.9's copy guard), also on the first clone
+                    // no helper works on it until the next step). Only with Always. By hand only never wires: the
+                    // copy keeps the closed valves only, as the game makes it, also on the first clone
                     // after the AE takes over, while the graph is still listed from the last step by hand. (The AE clones
                     // only while it drives, and By hand only
                     // stands helpers aside then.)

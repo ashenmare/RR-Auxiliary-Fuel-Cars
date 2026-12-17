@@ -70,10 +70,10 @@ namespace AuxFuelCars
             };
         }
 
-        // 2.1.2: the helperAir key's text for each choice (FEEDS.md).
+        // The helperAir key's text for each choice (FEEDS.md).
         internal static string FeedName(HelperAir air) => air == HelperAir.Off ? "off" : air == HelperAir.Always ? "always" : "byHand";
 
-        // 2.2.0: Faster Fueling's refuel speeds, as the top-up follows them now (FasterFueling; 1 for a load it doesn't speed up).
+        // Faster Fueling's refuel speeds, as the top-up follows them now (FasterFueling; 1 for a load it doesn't speed up).
         private static Dictionary<string, object> Speeds()
         {
             FasterFueling.Current(out bool following, out float coal, out float water, out float diesel);
@@ -86,7 +86,7 @@ namespace AuxFuelCars
             };
         }
 
-        // 2.1.0: other packs' declared cars (OpenCars), by definition id.
+        // Other packs' declared cars (OpenCars), by definition id.
         private static Dictionary<string, object> Declared()
         {
             var all = new Dictionary<string, object>();
@@ -144,7 +144,7 @@ namespace AuxFuelCars
             return loads;
         }
 
-        // 2.3.0: another pack's declared takers (OpenTakers), by definition id.
+        // Another pack's declared takers (OpenTakers), by definition id.
         private static Dictionary<string, object> DeclaredTakers()
         {
             var all = new Dictionary<string, object>();
@@ -157,7 +157,7 @@ namespace AuxFuelCars
             return all;
         }
 
-        // 2.3.0: other packs' engine tanks (OpenEngineTanks), in load order.
+        // Other packs' engine tanks (OpenEngineTanks), in load order.
         private static List<object> DeclaredTanks()
         {
             var all = new List<object>();
@@ -166,7 +166,7 @@ namespace AuxFuelCars
             return all;
         }
 
-        // 2.3.0: one engine with a tank on its keys: what it has drawn into the tank since this world loaded, by load name, and whether it drew in the last 2.5 seconds.
+        // One engine with a tank on its keys: what it has drawn into the tank since this world loaded, by load name, and whether it drew in the last 2.5 seconds.
         private static Dictionary<string, object> EngineTank(string id)
         {
             if (!FeedLog.TankKnown(id)) return null;   // most engines have no tank: build nothing for them
@@ -181,7 +181,7 @@ namespace AuxFuelCars
             return new Dictionary<string, object> { { "drew", drew }, { "drawing", drawing } };
         }
 
-        // 2.3.0: one taker car: its loads, what it has drawn from aux cars since this world loaded (total by load, in the
+        // One taker car: its loads, what it has drawn from aux cars since this world loaded (total by load, in the
         // loads' units) and whether it drew in the last 2.5 seconds.
         private static Dictionary<string, object> Taker(Car car, OpenTakers.Entry e)
         {

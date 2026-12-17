@@ -174,11 +174,11 @@ namespace AuxFuelCars
             => remoteMuOn && rearAirOn && helperMu && helperCutOut && deferred && remoteLink && leadCutIn && leadInGraph
                && pipeWhole && aeOk;
 
-        // 2.1.2: the setting lets helpers work the air at all (WorksAir's rearAirOn).
+        // The setting lets helpers work the air at all (WorksAir's rearAirOn).
         internal static bool AirOn(HelperAir air) => air == HelperAir.ByHand || air == HelperAir.Always;
 
-        // 2.1.2: WorksAir's aeOk. Always: under the Auto Engineer too (2.1.1). By hand only: only while the AE doesn't
-        // drive the lead (2.0.9's stand-aside). Off: never.
+        // WorksAir's aeOk. Always: under the Auto Engineer too. By hand only: only while the AE doesn't
+        // drive the lead. Off: never.
         internal static bool AeOk(HelperAir air, bool aeDrivesLead) => air == HelperAir.Always || (air == HelperAir.ByHand && !aeDrivesLead);
 
         // The helper's feed under the Auto Engineer. The AE plans on a copy where a working helper is a
@@ -226,7 +226,7 @@ namespace AuxFuelCars
             return helperMainReservoir + rise >= leadFeedValve + FeedOnPsi;
         }
 
-        // 2.0.9: the Auto Engineer drives an engine when its orders (the engine's "aiOrders" key) are on, as the game
+        // The Auto Engineer drives an engine when its orders (the engine's "aiOrders" key) are on, as the game
         // reads them (Orders.FromPropertyValue, Orders.Enabled): anything but a
         // dictionary is off; a "mode" number other than 0 (Off) is on; with no mode, the older "enabled" flag decides.
         // The hook reads the parts itself because the game's parse also builds the waypoint (an allocation), and this

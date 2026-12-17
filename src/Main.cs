@@ -22,8 +22,8 @@ namespace AuxFuelCars
         // that was following remotely drops to idle (RemoteMuPatch.ReleaseIfLost).
         public bool remoteMu = true;
 
-        // 2.0.8 to 2.1.1: rearAir, on/off. 2.1.2: "Helper engines work the air", three choices (Logic.HelperAir): Off,
-        // By hand only, Always (the default since 2.1.3); saved as the dropdown's text under helperAir and
+        // "Helper engines work the air", three choices (Logic.HelperAir): Off,
+        // By hand only, Always (the default); saved as the dropdown's text under helperAir and
         // read by HelperAirSetting.Read (which migrates rearAir), never by Newtonsoft's field binding (internal), so a
         // value it can't read costs only this setting, as the dropdown shows it. The host's value rules, as for remoteMu.
         internal HelperAir helperAir = HelperAirSetting.Default;
@@ -104,11 +104,11 @@ namespace AuxFuelCars
     public sealed class Main : IModEntryPoint, IWorldLifecycle
     {
         internal const string Name = "Aux Fuel Cars and Remote MU";
-        // The log prefix stays the old name: README.txt and the gates quote the log lines (2.1.4).
+        // The log prefix stays the old name: README.txt and the gates quote the log lines.
         internal const string LogTag = "Auxiliary Fuel Cars";
         internal const string Id = "aux-fuel-cars";   // the shared debug log's name for this mod
         private static string _settingsPath;
-        internal const string Version = "2.3.3";
+        internal const string Version = "2.3.5";
         private const string HarmonyId = "ashenmare.aux-fuel-cars";
         internal static IModLogger Log;
         // The helper air part went in at load (the feed reports it). A bool, so the feed can read it from anywhere.
@@ -125,6 +125,7 @@ namespace AuxFuelCars
         // Railroader.dll being unloadable is covered by the no-game test; the helpers must stay NoInlining.
         public void OnModLoad(IModContext context)
         {
+            Live.Up = false;   // On again only once the parts are in (below); never left on by a load that fails
             Api.MainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;   // the feed answers on this thread
             Log = context.Log;
             Util.ResetWarnings();
@@ -138,40 +139,42 @@ namespace AuxFuelCars
             try { StartDebug(settingsPath); } catch (Exception) { }
             try
             {
-                _harmony = new Harmony(HarmonyId);
-                // This mod's own patches off first. A mod-set change reuses the loaded
-                // assembly, and Harmony doesn't dedupe: if an unload's UnpatchAll failed, a second copy of each patch
-                // would go on (a second RemoteMuPatch postfix would forget every link the first one made).
-                try { _harmony.UnpatchAll(HarmonyId); } catch (Exception) { }
-                string steam = Part(SteamPatch, "steam top-up");
-                string diesel = Part(DieselPatch, "diesel top-up");
+                _harmony = new Harmony(HarmonyId);   // kept for the process: nothing is ever unpatched (PatchOnce.cs, Live.cs)
+                // Each part goes on once per game process, behind PatchOnce, and no patch is ever taken
+                // off. A mod-set change reuses the loaded assembly (statics survive), so a second load finds each part in and
+                // doesn't patch it again (Harmony doesn't dedupe: a second RemoteMuPatch postfix would forget every link the
+                // first one made). Taking patches off and putting them back on a reload
+                // is what crashed other mods.
+                string steam = Part(SteamPatch, "steam", "steam top-up");
+                string diesel = Part(DieselPatch, "diesel", "diesel top-up");
                 // The steam and diesel postfixes are what idle a helper that loses its remote lead
                 // (RemoteMuPatch.ReleaseIfLost), so Remote MU only goes on when both are on.
                 string remote = steam.EndsWith(" on") && diesel.EndsWith(" on")
-                    ? Part(RemotePatch, "remote MU")
+                    ? Part(RemotePatch, "remote", "remote MU")
                     : "remote MU off (it needs the steam and diesel parts, which idle a helper that loses its lead)";
-                // 2.0.8: helper engines work the air, only with Remote MU on. The Auto Engineer's copy guard goes in
+                // Helper engines work the air, only with Remote MU on. The Auto Engineer's copy guard goes in
                 // first; the air part goes in only after it, so the Auto Engineer never plans on a helper's open valves.
                 string rear = "helper engines' air off";
                 if (remote.EndsWith(" on"))
                 {
-                    string guard = Part(RearSnapshotPatch, "helper engines' air (Auto Engineer copy)");
-                    if (guard.EndsWith(" on")) rear = Part(RearPatch, "helper engines' air");
+                    string guard = Part(RearSnapshotPatch, "rear-copy", "helper engines' air (Auto Engineer copy)");
+                    if (guard.EndsWith(" on")) rear = Part(RearPatch, "rear", "helper engines' air");
                 }
                 RearHooked = rear.EndsWith(" on");
+                Live.Up = true;   // the parts are in (or left off); from here the patch bodies work
                 var parts = new List<string> { steam, diesel, remote, rear };
                 Util.Info(Version + " loaded: " + string.Join(", ", parts)
                     + (Settings.remoteMu ? " (Remote MU setting: on" : " (Remote MU setting: off")
                     + ", helper engines work the air: " + HelperAirSetting.Name(Settings.helperAir)
                 + (Settings.lashUp ? ", lash-up feed: on)" : ", lash-up feed: off)"));
-                // 2.0.9: the feed on the shared list (ModFeeds.cs), so any mod can find and read it. ModFeeds
+                // The feed on the shared list (ModFeeds.cs), so any mod can find and read it. ModFeeds
                 // and Api name no game type, so this is safe here; Api.Read stays for mods that scan.
                 try { if (!PublishFeed()) Util.Warn("another mod already publishes the feed id \"" + Api.Feed + "\", so this one isn't listed"); }
                 catch (Exception) { }
             }
             catch (Exception e)
             {
-                try { _harmony?.UnpatchAll(HarmonyId); } catch (Exception) { }
+                Live.Up = false;   // Whatever went on stays, inert (no unpatch)
                 Util.Warn("couldn't start on this game version; the cars stay plain cars and MU stays vanilla: ", e);
                 try { StopSettings(); } catch (Exception) { }
                 return;
@@ -189,14 +192,14 @@ namespace AuxFuelCars
         {
             Api.MainThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
             try { ResetPerWorld(); } catch (Exception) { }
-            // 2.1.0: other packs' aux-fuel-cars.json, before the Feed checkbox is registered so their cars get it.
+            // Other packs' aux-fuel-cars.json, before the Feed checkbox is registered so their cars get it.
             try { LoadOpenCars(); }
             catch (Exception e)
             {
                 try { ClearOpenCars(); } catch (Exception) { }
                 Util.Warn("couldn't read other packs' aux-fuel-cars.json (only this mod's own cars feed): ", e);
             }
-            // 2.3.0: the once-a-second top-up for other packs' takers (non-engine cars), only when a pack declared one.
+            // The once-a-second top-up for other packs' takers (non-engine cars), only when a pack declared one.
             try { StartTakers(); }
             catch (Exception e)
             {
@@ -213,7 +216,7 @@ namespace AuxFuelCars
                 try { DetachSetting(); } catch (Exception) { }
                 Util.Warn("couldn't share the Remote MU setting on this game version; each computer uses its own: ", e);
             }
-            // 2.2.2: the diesel filters Data.rl left, for the debug log (Data.rl can't reach the switch), on their own.
+            // The diesel filters Data.rl left, for the debug log (Data.rl can't reach the switch), on their own.
             try { WriteWorld("load"); } catch (Exception) { }
         }
 
@@ -225,23 +228,22 @@ namespace AuxFuelCars
             try { ResetPerWorld(); } catch (Exception) { }
         }
 
-        // 2.0.6 (unload order): the mod lets go of its Harmony instance first (its "off" state), stops each part in its
-        // own try, then runs UnpatchAll in its own try, so nothing that throws on the way can leave the patches in.
-        // 2.0.9: the feed comes off the shared list first.
+        // The master gate goes off first, so every hook is inert from the first line; each part then stops in
+        // its own try. Nothing is unpatched: the hooks stay in the game's methods, doing nothing, until the game restarts.
+        // The feed comes off the shared list.
         public void OnModUnload()
         {
+            Live.Up = false;   // the master gate first
             try { ModFeeds.Withdraw(Api.Feed); } catch (Exception) { }
             try { StopTakers(); } catch (Exception) { }
             try { DebugLog.Forget(Id); } catch (Exception) { }
-            Harmony harmony = _harmony;
-            _harmony = null;
+            _harmony = null;   // no patch is taken off
             RearHooked = false;
             Api.MainThreadId = -1;
             try { StopSettings(); } catch (Exception) { }
             try { UnregisterFreight(); } catch (Exception) { }
             try { DetachSetting(); } catch (Exception) { }
-            try { harmony?.UnpatchAll(HarmonyId); }
-            catch (Exception e) { Util.Warn("couldn't remove every patch on unload: ", e); }
+            Util.Info("switched off; its hooks stay in the game, doing nothing, until the game restarts");
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -257,7 +259,7 @@ namespace AuxFuelCars
                     // throws, and the catch below takes the defaults.
                     JObject o = JObject.Parse(text);
                     Settings s = From(o);
-                    // 2.1.2: the older toggle into the dropdown's key (HelperAirSetting), once, before the section reads it.
+                    // The older toggle into the dropdown's key (HelperAirSetting), once, before the section reads it.
                     HelperAirSetting.Read(o, out HelperAirSetting.Source from);
                     if (from == HelperAirSetting.Source.OldToggle) MigrateHelperAir(path, s.helperAir);
                     return s;
@@ -295,7 +297,7 @@ namespace AuxFuelCars
 
         // The one read of settings.json, at load and after a save in Preferences > Mods: the toggles by Newtonsoft (a value
         // it can't convert throws, and the caller falls back to every default, as the section's message says), the helper
-        // air choice by HelperAirSetting.Read (2.1.2).
+        // air choice by HelperAirSetting.Read.
         internal static Settings From(JObject o)
         {
             // 1.9: a debugLog that isn't a true or false is just off; it never costs the other settings (the older keys keep the rule above).
@@ -310,7 +312,7 @@ namespace AuxFuelCars
             return s;
         }
 
-        // 2.1.2: add helperAir from the older rearAir (HelperAirSetting). On failure the mod still runs the choice it read
+        // Add helperAir from the older rearAir (HelperAirSetting). On failure the mod still runs the choice it read
         // this session; only the dropdown can disagree (when that choice isn't its default), and the log says what to do.
         private static void MigrateHelperAir(string path, HelperAir air)
         {
@@ -407,16 +409,30 @@ namespace AuxFuelCars
             }
         }
 
-        // One patch class, on its own: a missing hook (or a class that won't load) stands only that part down.
-        private string Part(Func<Type> patchClass, string what)
+        // What each part said when it was patched: a reload (same assembly) reports the same, as the game's methods can't change inside a process.
+        private static readonly Dictionary<string, string> PartText = new Dictionary<string, string>();
+
+        // One patch class, on its own: a missing hook (or a class that won't load) stands only that part down. Once per
+        // game process: a part already in is not patched again, and a part that threw stays off until a restart.
+        private string Part(Func<Type> patchClass, string key, string what)
         {
+            if (!PatchOnce.Begin(key, out string why, HarmonyId))
+            {
+                if (why == null) return PartText.TryGetValue(key, out string said) ? said : what + " on";
+                Util.Warn(what + " stays off: " + why);
+                return what + " off";
+            }
             try
             {
                 List<System.Reflection.MethodInfo> done = _harmony.CreateClassProcessor(patchClass()).Patch();
-                return what + (done != null && done.Count > 0 ? " on" : " off");
+                string text = what + (done != null && done.Count > 0 ? " on" : " off");
+                PatchOnce.Done(key, HarmonyId);   // a part with no hook to bind (Prepare said no) is latched too: nothing went on, so nothing can double
+                PartText[key] = text;
+                return text;
             }
             catch (Exception e)
             {
+                PatchOnce.Failed(key, HarmonyId);
                 Util.Warn(what + " is unavailable on this game version, left as vanilla: ", e);
                 return what + " off";
             }
@@ -463,7 +479,7 @@ namespace AuxFuelCars
         [MethodImpl(MethodImplOptions.NoInlining)] private static void ClearRemoteMu() => RemoteMuPatch.Clear();
         // Every per-world latch and record (statics survive a mod-set change): the rear air stand-down, the feed's log.
         [MethodImpl(MethodImplOptions.NoInlining)] private static void ResetPerWorld() { FasterFueling.Reset(); SteamTopUpPatch.ClearOil(); RearAirPatch.Reset(); FeedLog.Clear(); Api.Reset(); OpenCars.Clear(); OpenTakers.Clear(); OpenEngineTanks.Clear(); Proof.Reset(); }
-        // 2.3.3: the debug log's lines in progress (Proof is typed by the game, so it is reached only from here and from ResetPerWorld).
+        // The debug log's lines in progress (Proof is typed by the game, so it is reached only from here and from ResetPerWorld).
         [MethodImpl(MethodImplOptions.NoInlining)] private static void ClearProof() => Proof.Reset();
         [MethodImpl(MethodImplOptions.NoInlining)] private static void WriteWorld(string reason) => WorldDetail.EmitRows(reason);
         [MethodImpl(MethodImplOptions.NoInlining)] private static void LoadOpenCars() => OpenCarsLoader.Load();
@@ -496,7 +512,7 @@ namespace AuxFuelCars
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static void Register()
         {
-            // Only on the three aux cars and (2.1.0) other packs' declared ones: the car inspector passes each car's
+            // Only on the three aux cars and other packs' declared ones: the car inspector passes each car's
             // definition identifier as "identifier".
             var match = Ids.All.Concat(OpenCars.Cars.Keys).Select(id => new Dictionary<string, string> { { "identifier", id } }).ToList();
             UIExtensionRegistry.RegisterExtension<Car>("carInspector.operations", ExtensionId, match, 100, BuildFeed);
@@ -528,7 +544,7 @@ namespace AuxFuelCars
             {
                 bool was = Feed.IsOn(car);
                 Feed.Set(car, v);
-                // 2.3.3: the click, and what the car's key says after it (a refused write on a client leaves it as it was).
+                // The click, and what the car's key says after it (a refused write on a client leaves it as it was).
                 if (DebugLog.On) DebugLog.Event(Main.Id, "feed-box", "car", car.id, "was", was, "asked", v, "on", Feed.IsOn(car));
                 if (!observed) builder.Rebuild();
             }, Feed.CanWrite(car))
@@ -536,7 +552,7 @@ namespace AuxFuelCars
         }
     }
 
-    // 2.0.5: the Auxiliary Diesel Car as a freight car type, so it can be waybilled: the car inspector builds its waybill
+    // The Auxiliary Diesel Car as a freight car type, so it can be waybilled: the car inspector builds its waybill
     // and Automatic Waybills panels only for a freight car type (CarInspector.PopulateOperationsPanel, CarType.IsFreight: a
     // prefix of X, H, T, F or G, 0.6.2). The game's list is public and is one of the mod registries it resets before
     // each world load (GlobalGameManager.ClearModRegistries -> CarType.ResetFreightCarTypePrefixes, also on the

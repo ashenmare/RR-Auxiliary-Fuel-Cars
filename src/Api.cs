@@ -5,7 +5,7 @@ using System.Threading;
 
 namespace AuxFuelCars
 {
-    // 2.0.8: the house feed (release/FEEDS.md, shipped in the zip). 2.0.9: listed with Mod Feeds too (ModFeeds.cs,
+    // The house feed (release/FEEDS.md, shipped in the zip). Also listed with Mod Feeds (ModFeeds.cs,
     // Main.PublishFeed), so other mods find it with ModFeeds.List and read it with ModFeeds.Read; a mod without it can
     // still read it by reflection. Neither depends on the other.
     //  - Version (const int): the schema version. Within a version keys are only added; a rename, retype or removal

@@ -30,7 +30,7 @@ namespace AuxFuelCars
                 engine = info.Definition is LocomotiveDefinition;
                 return SlotLoads(info.Definition);
             };
-            // The files found, in load order: the aux cars of every pack first, then the takers (2.3.0), so a car one pack
+            // The files found, in load order: the aux cars of every pack first, then the takers, so a car one pack
             // declares as a taker and another as an aux car is known as an aux car whichever loads first.
             var files = new List<KeyValuePair<string, string>>();
             if (packs != null)

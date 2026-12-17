@@ -4,10 +4,10 @@ using System.Diagnostics;
 
 namespace AuxFuelCars
 {
-    // 2.0.8, the feed: what the host's top-up did, kept as it happens (TopUp.Run, once a second per engine, on the host
+    // The feed: what the host's top-up did, kept as it happens (TopUp.Run, once a second per engine, on the host
     // only), so the feed reports what the mod really did instead of walking the trains again. Per aux car: the engines
-    // whose top-up walked through it and when, and when it last gave. 2.1.0: any number of engines (a lash-up of three
-    // diesel units shares one aux car; 2.0.8 to 2.0.10 kept two), each dropped once it is no longer current.
+    // whose top-up walked through it and when, and when it last gave. Any number of engines (a lash-up of three
+    // diesel units shares one aux car), each dropped once it is no longer current.
     // BCL only. Cleared at every world load and unload.
     internal static class FeedLog
     {
@@ -22,12 +22,12 @@ namespace AuxFuelCars
         {
             internal readonly List<KeyValuePair<string, long>> Seen = new List<KeyValuePair<string, long>>();
             internal long Gave;
-            // 2.3.0: the same for the takers (non-engine cars) its walk reached, kept apart so "feeds" and "feeding" stay the engines'.
+            // The same for the takers (non-engine cars) its walk reached, kept apart so "feeds" and "feeding" stay the engines'.
             internal readonly List<KeyValuePair<string, long>> SeenTakers = new List<KeyValuePair<string, long>>();
             internal long GaveTaker;
         }
 
-        // 2.3.0: what one taker has drawn: per load id, the total since this world loaded, and when it last drew.
+        // What one taker has drawn: per load id, the total since this world loaded, and when it last drew.
         private sealed class TakerRec
         {
             internal readonly Dictionary<string, float> Drew = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -41,7 +41,7 @@ namespace AuxFuelCars
         // The taker whose top-up is running (TakerTopUp sets it around TopUp.Run, on the main thread); null for an engine's.
         private static string _taker;
 
-        // 2.3.0: what each engine has drawn into a tank kept on its keys (OpenEngineTanks), by engine car id.
+        // What each engine has drawn into a tank kept on its keys (OpenEngineTanks), by engine car id.
         private static readonly Dictionary<string, TakerRec> Tanks = new Dictionary<string, TakerRec>(StringComparer.Ordinal);
 
         internal static void Clear() { lock (Gate) { Aux.Clear(); Takers.Clear(); Tanks.Clear(); _taker = null; } }
@@ -89,7 +89,7 @@ namespace AuxFuelCars
             return true;
         }
 
-        // 2.3.0: TopUp.Run records into the taker lists, not the engines', between these two.
+        // TopUp.Run records into the taker lists, not the engines', between these two.
         internal static void BeginTaker(string takerId) { _taker = takerId; }
         internal static void EndTaker() { _taker = null; }
 
@@ -170,7 +170,7 @@ namespace AuxFuelCars
             }
         }
 
-        // 2.3.0: the takers it feeds now (current records only, in id order) and whether it gave to one within the window.
+        // The takers it feeds now (current records only, in id order) and whether it gave to one within the window.
         internal static List<object> FeedsTakers(string auxId, out bool feeding)
         {
             var ids = new List<string>();
